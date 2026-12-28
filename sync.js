@@ -1,6 +1,6 @@
 // Public app identifier only. Enable only for an App Folder registration on its own origin.
-const dropboxApp=''
-const cloudPath='/milena-v1.bin'
+const dropboxApp='u6jhand3n1rsliz'
+const cloudPath='/milena-test-v1.bin'
 const cloudBase=key+'-cloud-base'
 let cloudSession=null
 function syncDecision(base,here,there){
@@ -46,7 +46,8 @@ function downloadCloud(file){
  setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 function cloudMenu(){
- modal('Синхронизация','<p>Перенос между устройствами</p><small>Защищённая копия включает записи и фото. PIN остаётся на устройстве. Сохрани ключ отдельно от файла — без него копию нельзя открыть</small>'+
+ if(cloudSession&&Date.now()>=cloudSession.until)cloudSession=null
+ modal('Синхронизация',(cloudSession?'<p>✓ Dropbox подключён на этот сеанс</p>':'<p>Для теста сначала подключи Dropbox, затем создай ключ копии</p>')+'<small>Защищённая копия включает записи и фото. PIN остаётся на устройстве. Сохрани ключ отдельно от файла — без него копию нельзя открыть</small>'+
  '<label>Ключ копии<input id=cloudKey type=password autocomplete=off autocapitalize=none spellcheck=false></label>'+
  btn('Создать новый ключ','showKey()','newPlan')+
  '<button id=sealFile class=newPlan>Скачать защищённую копию</button><label>Открыть копию на этом устройстве<input type=file id=openFile accept=".bin"></label>'+
@@ -150,13 +151,13 @@ async function cloudReturn(){
  const login=JSON.parse(sessionStorage.getItem(key+'-oauth')||'null')
  if(!login||login.state!==query.get('state')||Date.now()-login.at>600000)return
  sessionStorage.removeItem(key+'-oauth')
- if(!query.has('code'))return
+ if(!query.has('code')){toast('Вход в Dropbox отменён');return}
  const r=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
  body:new URLSearchParams({client_id:dropboxApp,grant_type:'authorization_code',code:query.get('code'),redirect_uri:login.redirect,code_verifier:login.verifier})})
  if(!r.ok)throw Error('oauth')
  const data=await r.json()
  if(!data.access_token||!data.expires_in)throw Error('oauth')
  cloudSession={token:data.access_token,until:Date.now()+1000*data.expires_in}
- toast('Dropbox подключён на этот сеанс')
+ if(!D.open)cloudMenu();else toast('Dropbox подключён на этот сеанс')
 }
 if(dropboxApp&&typeof location!=='undefined')cloudReturn().catch(()=>toast('Не удалось подключить Dropbox'))

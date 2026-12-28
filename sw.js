@@ -1,5 +1,5 @@
 const prefix='milena-shell-'+self.registration.scope+'@'
-const version='0.15'
+const version='0.15.1'
 const cacheName=prefix+version
 const root=self.registration.scope
 const paths=['./','wheel.css','themes.png','wheel.js','planner.js','collection.js','reflection.js','personal.js','device.js','sync.js','manifest.webmanifest','m180.png','m192.png','m512.png']

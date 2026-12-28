@@ -116,7 +116,7 @@ function entry(i=-1,review=false){
  if(photo===null)delete x.photo
  const items=t.items.slice();items[i<0?items.length:i]=x
  localStorage.setItem(key,JSON.stringify({...s,[n?'wish':'library']:items}))
- t.items[i<0?t.items.length:i]=x
+ t.items[i<0?t.items.length:i]=x;queueAuto()
  }catch{delete f.dataset.busy;warn.textContent='Не удалось сохранить. Проверь свободное место в браузере';return}
  if(old.photo&&old.photo!==x.photo)photoOp('delete',old.photo).catch(()=>{})
  if(i<0)i=t.items.length-1

@@ -24,6 +24,7 @@ async function packId(pack){
  return cloudHash(JSON.stringify(data))
 }
 async function cryptoKey(code){
+ if(code?.type==='secret'&&code.algorithm?.name==='AES-GCM')return code
  if(!/^[A-Za-z0-9_-]{43}$/.test(code))throw Error('key')
  const raw=Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0))
  if(url64(raw)!==code)throw Error('key')
@@ -46,17 +47,22 @@ function downloadCloud(file){
  setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 function cloudMenu(){
+ if(autoBusy)return toast('Идёт сверка, попробуй через несколько секунд')
+ if(pair){
+  modal('Синхронизация',autoControls()+'<small>Сверка при открытии и после правок. При отсутствии сети записи остаются здесь. Для переноса файла отключи автосинхронизацию</small>');return
+ }
  if(cloudSession&&Date.now()>=cloudSession.until)cloudSession=null
- modal('Синхронизация',(cloudSession?'<p>✓ Dropbox подключён на этот сеанс</p>':'<p>Для теста сначала подключи Dropbox, затем создай ключ копии</p>')+'<small>Защищённая копия включает записи и фото. PIN остаётся на устройстве. Сохрани ключ отдельно от файла — без него копию нельзя открыть</small>'+
+ modal('Синхронизация',autoControls()+(cloudSession?'<p>✓ Dropbox подключён на этот сеанс</p>':'<p>Для второго устройства используй уже сохранённый ключ</p>')+'<small>Защищённая копия включает записи и фото. PIN остаётся на устройстве. Сохрани ключ отдельно от файла — без него копию нельзя открыть</small>'+
  '<label>Ключ копии<input id=cloudKey type=password autocomplete=off autocapitalize=none spellcheck=false></label>'+
  '<button type=button id=copyKey class=newPlan>Скопировать ключ</button><small id=copyStatus role=status></small>'+
  btn('Создать новый ключ','showKey()','newPlan')+
  '<button id=sealFile class=newPlan>Скачать защищённую копию</button><label>Открыть копию на этом устройстве<input type=file id=openFile accept=".bin"></label>'+
- (dropboxApp?(cloudSession?'<button id=exchange class=primary>Сверить с Dropbox</button>'+btn('Отключить сеанс','cloudSession=null;cloudMenu()') :btn('Подключить папку Dropbox','cloudLogin()','newPlan')):'<p>Облачная синхронизация пока не подключена</p>')+
+ (dropboxApp?(cloudSession?'<button id=exchange class=primary>Сверить с Dropbox</button>'+btn('Отключить сеанс','cloudSession=null;cloudMenu()') :''):'<p>Облачная синхронизация пока не подключена</p>')+
  '<p id=cloudResult role=status></p><div id=cloudChoice></div>')
  const msg=$('#cloudResult'),choices=$('#cloudChoice'),input=$('#cloudKey')
  const status=$('#copyStatus')
  $('#copyKey').onclick=()=>copyCloudKey(input,status)
+ if($('#enableAuto'))$('#enableAuto').onclick=()=>run(enablePair)
  let busy=false
  async function run(action){
   if(busy)return
@@ -65,7 +71,7 @@ function cloudMenu(){
   const buttons=D.querySelectorAll('button,input');buttons.forEach(b=>b.disabled=true)
   try{const code=input.value.trim();await cryptoKey(code);await action(code)}
   catch(e){
-   const errors={key:'Вставь ключ копии целиком — 43 символа',race:'Записи изменились. Повтори сверку с тем же ключом',expired:'Сеанс истёк. Сохрани ключ, затем заново открой синхронизацию и подключи Dropbox',denied:'Dropbox не дал доступ. Проверь разрешения на чтение и запись',revision:'Dropbox не вернул версию файла. Запись остановлена',decrypt:'Копия не открылась. Проверь исходный ключ. Облачный файл не изменён',read:'Не удалось прочитать копию из Dropbox',write:'Dropbox не подтвердил запись. Повтори сверку с тем же ключом',network:'Нет ответа от Dropbox. Проверь сеть и повтори с тем же ключом'}
+   const errors={missing:'Предыдущая копия не найдена. Проверь аккаунт',conflict:'Записи различаются. Сначала нажми «Сверить с Dropbox» и сохрани местную версию',key:'Вставь ключ копии целиком — 43 символа',race:'Записи изменились. Повтори сверку с тем же ключом',expired:'Сеанс истёк. Сохрани ключ, затем заново открой синхронизацию и подключи Dropbox',denied:'Dropbox не дал доступ. Проверь разрешения на чтение и запись',revision:'Dropbox не вернул версию файла. Запись остановлена',decrypt:'Копия не открылась. Проверь исходный ключ. Облачный файл не изменён',read:'Не удалось прочитать копию из Dropbox',write:'Dropbox не подтвердил запись. Повтори сверку с тем же ключом',network:'Нет ответа от Dropbox. Проверь сеть и повтори с тем же ключом'}
    msg.textContent=errors[e.message]||'Проверка не завершена. Сохрани ключ и проверь резервную копию'
   }
   finally{busy=false;D.oncancel=cancel;buttons.forEach(b=>b.disabled=false);msg.scrollIntoView({block:"nearest"})}
@@ -185,6 +191,197 @@ async function cloudReturn(){
  const data=await r.json()
  if(!data.access_token||!data.expires_in)throw Error('oauth')
  cloudSession={token:data.access_token,until:Date.now()+1000*data.expires_in}
- if(!D.open)cloudMenu();else toast('Dropbox подключён на этот сеанс')
+ rememberSession();if(pair)return; if(!D.open)cloudMenu();else toast('Dropbox подключён на этот сеанс')
 }
-if(dropboxApp&&typeof location!=='undefined')cloudReturn().catch(()=>toast('Не удалось подключить Dropbox'))
+
+const syncSlot=key+'-auto-v1'
+let pair=null,autoBusy=false,autoTimer,autoAgain=false,autoState='',staleTab=false
+function stateLabel(text){
+ autoState=text
+ for(const id of ['#syncBadge','#syncStatus']){
+  const node=$(id)
+  if(node)node.textContent=text
+ }
+}
+function badge(){
+ return dropboxApp&&autoState?'<button id=syncBadge style="display:block;font-size:13px;color:var(--a);padding:10px 0" onclick="cloudMenu()">'+esc(autoState)+'</button>':''
+}
+function sessionReady(){return cloudSession&&cloudSession.until>Date.now()+5000}
+function autoControls(){
+ if(!dropboxApp)return ''
+ const connect=btn('Подключить Dropbox','cloudLogin()','newPlan')
+ if(!pair)return (sessionReady()?'<button id=enableAuto class=primary>Включить автосинхронизацию</button><p>Вставь прежний ключ на каждом устройстве один раз. Сохрани его отдельно на случай смены устройства</p>':connect)
+ return '<p id=syncStatus role=status>'+esc(autoState)+'</p>'+
+ (autoState.includes('Две версии')&&sessionReady()?btn('Сравнить версии','resolveAuto()','newPlan'):'')+
+ (sessionReady()?btn('Проверить сейчас','D.close();queueAuto(0)','newPlan'):connect)+
+ btn('Отключить и забыть ключ','forgetPair()','newPlan')
+}
+async function forgetPair(){
+ if(!confirm('Отключить обмен на этом устройстве? Для повтора понадобится ключ копии. Записи останутся на месте'))return
+ await photoOp('delete',syncSlot)
+ clearTimeout(autoTimer);pair=null;cloudSession=null;autoState=''
+ sessionStorage.removeItem(syncSlot);localStorage.removeItem(syncSlot)
+ D.close();render()
+}
+async function enablePair(code){
+ if(!sessionReady())throw Error('expired')
+ if(!confirm('Доверяешь этому устройству? Браузер запомнит ключ для автоматической передачи зашифрованных записей и фото в Dropbox. Сохрани исходный ключ отдельно'))return
+ const before=localStorage.getItem(key),pack=await packBackup()
+ checkBackup(pack)
+ const secret=await cryptoKey(code),here=await packId(pack),remote=await cloudRead()
+ let there=null
+ if(remote){
+  const decoded=await openPack(remote.bytes,secret).catch(()=>{throw Error('decrypt')})
+  there=await packId(decoded)
+ }
+ let decision=syncDecision(localStorage.getItem(cloudBase),here,there)
+ if(decision==='conflict'&&!localStorage.getItem(cloudBase)&&confirm('На этом устройстве другая версия. Сохранить местные записи для отката и принять копию из Dropbox?'))decision='firstPull'
+ if(decision==='conflict'||decision==='missing')throw Error(decision)
+ if(before!==localStorage.getItem(key)||staleTab||!local)throw Error('race')
+ if(decision==='create'){
+  if(!confirm('Создать первую защищённую копию в Dropbox с этого устройства?'))return
+  await cloudWrite(await sealPack(pack,secret))
+ }
+ if(decision==='same'||decision==='create')localStorage.setItem(cloudBase,here)
+ const record={secret,id:randomCode(),app:dropboxApp,path:cloudPath}
+ await photoOp('put',syncSlot,record)
+ localStorage.setItem(syncSlot,record.id)
+ pair=record
+ rememberSession()
+ if(decision==='firstPull'){
+  try{
+   await unpackBackup(await openPack(remote.bytes,secret),before)
+   localStorage.setItem(cloudBase,there)
+   location.reload();return
+  }catch(e){stateLabel('Две версии · выбери вручную');throw e}
+ }
+ stateLabel('↻ Проверяю Dropbox')
+ D.close();render();queueAuto(0)
+}
+async function resolveAuto(){
+ const record=pair,original=localStorage.getItem(key)
+ modal('Две версии','<p id=resolveStatus>Сравниваю записи…</p><div id=resolveOptions></div>')
+ const info=$('#resolveStatus'),box=$('#resolveOptions')
+ try{
+  const pack=await packBackup(),remote=await cloudRead()
+  const other=await openPack(remote.bytes,record.secret)
+  const there=await packId(other),here=await packId(pack)
+  if(!info.isConnected||record!==pair)return
+  info.style.whiteSpace='pre-line'
+  info.textContent='На устройстве\n'+backupSummary(pack.data)+'\n\nDropbox · '+new Date(other.created).toLocaleString('ru')+'\n'+backupSummary(other.data)
+  box.innerHTML='<p>Сохрани обе зашифрованные версии по очереди. Для открытия нужен исходный ключ</p><button class=newPlan>Скачать местную</button><button class=newPlan>Скачать из Dropbox</button><button disabled class=newPlan>Принять версию Dropbox</button><button disabled class=newPlan>Передать местную версию</button>'
+  const [a,b,c,d]=box.querySelectorAll('button')
+  const localFile=await sealPack(pack,record.secret)
+  let first=false,second=false
+  a.onclick=()=>{downloadCloud(localFile);first=true;if(second)c.disabled=d.disabled=false}
+  b.onclick=()=>{downloadCloud(new Blob([remote.bytes]));second=true;if(first)c.disabled=d.disabled=false}
+  async function choose(pull){
+   if(!first||!second||!confirm('Обе копии скачаны? Заменить '+(pull?'записи устройства версией Dropbox?':'копию Dropbox записями устройства?')))return
+   c.disabled=d.disabled=true
+   try{
+    if(record!==pair||staleTab||localStorage.getItem(key)!==original||(await cloudRead())?.rev!==remote.rev||!info.isConnected)throw Error()
+    if(pull)await unpackBackup(other,original,()=>info.isConnected&&pair===record)
+    else await cloudWrite(localFile,remote.rev)
+    localStorage.setItem(cloudBase,pull?there:here)
+    if(pull)location.reload()
+    else{D.close();queueAuto(0)}
+   }catch{info.textContent='Не удалось подтвердить замену. Повтори сверку'}
+  }
+  c.onclick=()=>choose(true);d.onclick=()=>choose(false)
+ }catch{info.textContent='Не удалось сравнить. Проверь подключение'}
+}
+function rememberSession(){
+ if(pair&&sessionReady())try{sessionStorage.setItem(syncSlot,JSON.stringify({...cloudSession,id:pair.id}))}catch{}
+}
+function queueAuto(delay=1800){
+ if(!pair)return
+ clearTimeout(autoTimer)
+ if(staleTab)return stateLabel('Открой планер заново · другая вкладка изменила записи')
+ if(!local)return stateLabel('Не удалось сохранить на устройстве')
+ if(!navigator.onLine)return stateLabel('Без сети · записи на устройстве')
+ if(!sessionReady())return stateLabel('Подключи Dropbox · ключ сохранён')
+ if(autoBusy){autoAgain=true;return}
+ if(delay)stateLabel('Ожидает сверки')
+ autoTimer=setTimeout(autoCycle,delay)
+}
+function canApply(record,original){
+ return record===pair&&!staleTab&&local&&!D.open&&!document.hidden&&
+ !document.activeElement?.matches('input,textarea,select,[contenteditable]')&&
+ localStorage.getItem(syncSlot)===record.id&&localStorage.getItem(key)===original
+}
+async function autoCycle(){
+ if(autoBusy||!pair||staleTab||!local)return
+ if(!sessionReady()||!navigator.onLine)return queueAuto()
+ const record=pair,original=localStorage.getItem(key)
+ if(!canApply(record,original)){stateLabel('Сверка после закрытия формы');return}
+ autoBusy=true;autoAgain=false
+ try{
+  stateLabel('↻ Проверяю Dropbox')
+  const base=localStorage.getItem(cloudBase)
+  const remote=await cloudRead()
+  if(!remote){stateLabel('Копия не найдена · проверь Dropbox');return}
+  const other=await openPack(remote.bytes,record.secret).catch(()=>{throw Error('decrypt')})
+  const there=await packId(other)
+  const pack=await packBackup();checkBackup(pack)
+  const here=await packId(pack)
+  if(!canApply(record,original)||base!==localStorage.getItem(cloudBase))throw Error('race')
+  const decision=syncDecision(base,here,there)
+  if(decision==='conflict'){
+   stateLabel('Две версии · выбери вручную')
+   return
+  }
+  if(decision==='pull'){
+   await unpackBackup(other,original,()=>canApply(record,original)&&base===localStorage.getItem(cloudBase))
+   localStorage.setItem(cloudBase,there)
+   rememberSession()
+   location.reload();return
+  }
+  if(decision==='push'){
+   const body=await sealPack(pack,record.secret)
+   if(!canApply(record,original))throw Error('race')
+   await cloudWrite(body,remote.rev)
+  }
+  if(record!==pair||localStorage.getItem(cloudBase)!==base||localStorage.getItem(syncSlot)!==record.id)return
+  localStorage.setItem(cloudBase,here)
+  stateLabel('✓ Сверено · '+new Date().toLocaleTimeString('ru-RU'))
+ }catch(e){
+  if(record!==pair)return
+  const messages={expired:'Подключи Dropbox · ключ сохранён',decrypt:'Ключ не подходит · сверка остановлена',denied:'Проверь разрешения Dropbox',race:'Записи изменились · повторю сверку'}
+  stateLabel(messages[e.message]||'Нет ответа · записи на устройстве')
+  if(['network','race','read','write'].includes(e.message)&&!D.open&&!document.hidden)autoTimer=setTimeout(autoCycle,30000)
+ }finally{
+  autoBusy=false
+  if(autoAgain)queueAuto()
+ }
+}
+async function startAuto(){
+ const record=await photoOp('get',syncSlot)
+ if(record&&record.id===localStorage.getItem(syncSlot)&&record.app===dropboxApp&&record.path===cloudPath){
+  pair=record
+  const cached=JSON.parse(sessionStorage.getItem(syncSlot)||'null')
+  if(cached?.id===pair.id)cloudSession=cached
+ }
+ const callback=new URLSearchParams(location.search).has('state')
+ if(callback)await cloudReturn()
+ if(pair){
+  if(!D.open){stateLabel('↻ Проверяю Dropbox');render()}
+  queueAuto(0)
+ }
+}
+if(dropboxApp&&typeof window!=='undefined'){
+ window.addEventListener('focus',()=>queueAuto(500))
+ window.addEventListener('online',()=>queueAuto(0))
+ window.addEventListener('offline',()=>queueAuto(0))
+ window.addEventListener('pageshow',()=>queueAuto(0))
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueAuto(0)})
+ document.addEventListener('focusout',e=>{if(e.target.matches('textarea,input,select'))queueAuto()})
+ D.addEventListener('close',()=>queueAuto(300))
+ window.addEventListener('storage',e=>{
+  if(e.key===key||e.key===syncSlot||e.key===null){
+   staleTab=true;clearTimeout(autoTimer)
+   if(!D.open)location.reload()
+   else stateLabel('Другая вкладка изменила записи · открой планер заново')
+  }
+ })
+ window.addEventListener('load',()=>startAuto().catch(()=>toast('Проверь подключение Dropbox и хранилище браузера')))
+}

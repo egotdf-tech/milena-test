@@ -5,7 +5,7 @@ let view='home',current=0,chosen=[],justFinished=false
 const caption=w=>esc(w.name||'Колесо № '+w.id)+' · '+w.day.split('-').reverse().join('.')
 const colors=()=>s.theme==='dragon'?['#ffcf77','#83dbc2','#eaa487','#faf3dc']:s.theme==='wildCard'?['#df0067','#21151e','#9b52ab','#ae5613']:['#890020','#b97834','#69507d','#287570']
 function persistWheel(){
- try{localStorage.setItem(key,JSON.stringify(s));local=true}
+ try{localStorage.setItem(key,JSON.stringify(s));local=true;queueAuto()}
  catch{local=false;toast('Не удалось сохранить данные')}
 }
 function wb(v='home',id=current){

@@ -1,0 +1,89 @@
+<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>THE MILENA EDIT</title>
+<meta name="milena-release" content="0.14"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="m180.png"><meta name="theme-color" content="#87001c">
+<link rel="stylesheet" href="wheel.css"><style>
+*{box-sizing:border-box}body{--a:#87001c;--bg:#fff9f1;--ink:#22181a;--t:#f8e6e1;--c:#fff;--x:0%;margin:0;background:var(--bg);color:var(--ink);font:16px Arial,sans-serif}
+body.wildCard{--a:#e30073;--bg:white;--t:#ffe7f3;--ink:#130a11;--x:50%}
+body.dragon{--a:#ffcf77;--bg:#00271d;--t:#124332;--ink:#fff9ec;--c:#00271d;--x:100%;color-scheme:dark}
+main,nav{max-width:510px;margin:auto}main{padding: max(28px,env(safe-area-inset-top)) 20px 125px}
+button,input,textarea,select{font:inherit;color:inherit;background:none;border:none;padding:0;min-width:0}button{cursor:pointer;min-height:40px}button:active{transform:scale(.97)}
+h1{text-align:center;font: bold clamp(16px,5vw,25px) Georgia;letter-spacing:-.05em;margin:0 0 8px}h1 strong{font-size:2em}
+.row,nav,.line{display:flex;align-items:center;gap:10px;justify-content:space-between}.line{padding:5px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 9%,transparent)}
+.hero{border-radius:20px;margin:12px 0 18px;position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;background:#600016;color:white;font:bold clamp(18px,5.3vw,26px)/1.07 Arial;padding:14px;min-height:112px}
+.hero:after{content:'';position:absolute;inset:0 0 0 46%;background:url(themes.png) 19% 25.6% / 675% 650%;mask-image:linear-gradient(90deg,transparent,black 24%);z-index:-1}
+.wildCard .hero{background:#ff0785;color:black}.wildCard .hero:after{background-position-x:57.3%}.dragon .hero{background:#002519;border:1px solid var(--a)}.dragon .hero:after{background-position-x:95.4%}
+.hero b{width:53%;text-wrap:balance}
+h2{font-size:21px;margin:20px 0 10px;letter-spacing:-.6px}small{opacity:.68;font-weight:400;font-size:.84em}
+.round,.primary{background:var(--a);color:var(--c);border-radius:40px;padding:0 16px;font-weight:bold}.round{min-height:33px;width:33px;padding:0;font-size:19px}
+.check{border:2px solid var(--a);border-radius:50%;width:24px;min-height:24px;color:var(--a);flex:none}.done{background:var(--a);color:var(--c)}.grow{flex:1;text-align:left;overflow-wrap:anywhere}.done+.grow{text-decoration:line-through;opacity:.65}
+time{background:var(--t);color:var(--a);padding:4px 8px;border-radius:20px;font-size:14px;font-weight:bold}
+.tiles,.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 18px}.tiles button{background:var(--t);border-radius:19px;padding:11px 3px;font-size:14px;overflow-wrap:anywhere}.ring{display:grid;place-items:center;margin:0 auto 6px;width:58px;height:58px;border-radius:50%;background:radial-gradient(closest-side,var(--t) 87%,transparent 90%),conic-gradient(var(--a) var(--p),#8882 0);color:var(--a)}
+svg{width:24px;height:24px;vertical-align:middle;color:var(--a)}nav{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:12px;right:12px;border-radius:32px;background:var(--bg);box-shadow:0 4px 26px #34130e24;padding:8px;gap:0;border:1px solid #9993}nav button{flex:1;font-size:11px;border-radius:24px;padding:6px 0}nav svg{display:block;margin:auto auto 4px;color:inherit}.active{background:var(--t);color:var(--a);font-weight:bold}
+.grid{grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.grid button{border-radius:14px;position:relative}.dot:after{content:'•';position:absolute;bottom:-3px;left:45%;color:var(--a)}
+dialog{background:var(--bg);color:inherit;border:0;border-radius:26px;width:min(92%,430px);padding:24px;box-shadow:0 10px 60px #0003}dialog::backdrop{background:#11080b75;backdrop-filter:blur(4px)}
+input,textarea,select{display:block;background:var(--t);width:100%;padding:13px;border-radius:12px;margin:8px 0 16px}textarea{height:120px}p{line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.center{text-align:center;padding:24px 0}aside{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);background:var(--a);color:var(--c);border-radius:24px;padding:12px 18px;width:max-content;max-width:88%;pointer-events:none}
+.hero b,aside,.letter{white-space:pre-line;text-wrap:balance;overflow-wrap:anywhere}
+.hero b{font-size:clamp(16px,5vw,24px);line-height:1.13}
+aside{text-align:center;line-height:1.35}
+.center p,.center h2{text-wrap:balance}.letter{font-size:clamp(15px,4vw,17px);line-height:1.55}
+</style>
+<main></main><nav></nav><dialog></dialog><aside hidden></aside>
+<script>
+const $=q=>document.querySelector(q),M=$('main'),D=$('dialog'),N=$('nav'),A=$('aside'),key='milena-test-014',date=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,0),String(d.getDate()).padStart(2,0)].join('-'),today=()=>date(new Date()),esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+let day=today(),page=0,timer,s,local=true
+try{s=JSON.parse(localStorage.getItem(key))}catch{local=false}
+s??={theme:'signature',tasks:['Встреча с партнёрами','Английский','Теннис'].map((name,i)=>({name,day,time:['10:00','15:00','19:00'][i],done:i===0,cat:['Работа','Развитие','Личное'][i]})),hab:['Чтение','Спорт','Вода'].map((name,i)=>({name,max:[30,1,8][i],unit:['мин','раз','стак.'][i],log:{[day]:[10,0,3][i]}})),notes:{},wish:[],cats:['Работа','Личное','Развитие']}
+const phrases={
+  "default": "signature",
+  "events": [
+    "morning",
+    "completed",
+    "moved",
+    "goal",
+    "wish",
+    "monday",
+    "evening"
+  ],
+  "signature": [
+    "Shall we be\nformidable\ntoday?",
+    "Excellence\nlooks good on you",
+    "Priorities have\nbeen reconsidered",
+    "Ambition noted",
+    "Naturally",
+    "Another week\nto make an impression",
+    "You've done enough.\nEven by your standards"
+  ],
+  "wildCard": [
+    "Wake up.\nChoose chaos.\nLook fabulous",
+    "Who's the boss?\nRhetorical question",
+    "A problem\nfor future Milena",
+    "Delusional? Perhaps.\nAchievable? Absolutely",
+    "You wanted it.\nYou got it.\nObviously",
+    "Monday picked\nthe wrong woman",
+    "Enough being iconic\nfor one day"
+  ],
+  "dragon": [
+    "The empire\nawaits",
+    "A kingdom\nwell managed",
+    "A strategic retreat",
+    "The horizon\njust expanded",
+    "Another treasure\nfor the collection",
+    "Every empire begins\nwith a plan",
+    "Even dragons\nneed their sleep"
+  ]
+};
+const paths=['M3 11L12 3 21 11V21H15V14H9V21H3Z','M3 5H21V21H3Z M3 10H21M8 3V7M16 3V7','M5 20V13M12 20V4M19 20V9','M5 3H20V21H5Z M3 8H7M3 15H7M10 8H16','M4 21Q4 14 12 14T20 21 M12 11A4 4 0 1 1 12 3A4 4 0 1 1 12 11','M2 5Q7 2 12 6Q17 2 22 5V20Q17 17 12 21Q7 17 2 20Z M12 6V21','M2 9V15M5 5V19M5 12H19M19 5V19M22 9V15','M12 2Q-3 21 12 22Q27 21 12 2Z','M3 10H21V21H3ZM2 7H22V11H2ZM12 7V21M12 7C1 7 7 -3 12 7C23 7 17 -3 12 7']
+const icon=i=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[i]+'"/></svg>',btn=(label,action,c='')=>'<button class="'+c+'" onclick="'+action+'">'+label+'</button>',title=(a,b)=>'<h2>'+a+' <small>| '+b+'</small></h2>',link=(i,a,b,fn)=>'<div class=line>'+icon(i)+btn('<b>'+a+'</b> <small>| '+b+'</small>',fn,'grow')+'›</div>',brand='<h1>THE <strong>MILENA</strong> EDIT</h1>',fmt=(d,opt)=>new Date(d+'T12:00').toLocaleDateString('ru',opt).replace(/^./,x=>x.toUpperCase()),long=d=>fmt(d,{weekday:'long',day:'numeric',month:'long'}),plus=f=>btn('＋',f,'round')
+function toast(t){clearTimeout(timer);A.textContent=t;A.hidden=false;timer=setTimeout(()=>A.hidden=true,3600)}
+function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{local=false}D.close();render()}
+function go(i){if(i===3)reviewMode=0;if(i===2)statsDay=today();filterCat="";if(i===1)mode=2;page=i;day=today();D.close();render();scrollTo(0,0)}
+function modal(t,html){D.innerHTML='<div class=row><b>'+t+'</b>'+btn('✕','D.close()')+'</div>'+html;if(!D.open)D.showModal()}
+function check(i){let t=s.tasks[i];t.done=!t.done;t.state=t.done?steps[2]:steps[0];save();if(t.done&&s.tasks.every(x=>x.day!==day||x.done))toast(phrases[s.theme][1])}
+function removeItem(i){s.tasks.splice(i,1);save()}
+function space(){return link(1,'Установка и офлайн','On this device','deviceMenu()')+link(1,'Мои категории','Categories','manageCats()')+link(3,'Поиск','Search','searchAll()')+link(1,'Резервная копия','Backup','backupMenu()')+title('Оформление','My Space')+['The Signature','The Wild Card','The Dragon'].map((name,i)=>{let k=['signature','wildCard','dragon'][i];return '<div class=line><span style="color:'+['#910022','#ff0785','#188363'][i]+'">●</span>'+btn(name,"s.theme='"+k+"';page=0;save()",'grow')+(s.theme===k?'✓':'')+'</div>'}).join('')+link(8,'Желания','Wishlist','wishlist()')+link(5,'Библиотека','My Collection','openShelf(0)')+link(4,s.pin?'Изменить PIN':'Установить PIN','PIN','pin(1)')+(s.pin?btn('Заблокировать','lock()'):'')+'<p><small>Прототип 0.14 · Данные в этом браузере<br>Используй только тестовые записи и PIN</small></p>'}
+function render(){document.body.className=s.theme;let list=s.tasks.filter(t=>t.day===day);M.innerHTML=brand+btn('Проверить связь с GitHub','checkHost(this)','newPlan')+'<small>Тест · Только вымышленные записи</small><div class=row><b>'+long(day)+'</b>'+ '<span><button aria-label=Поиск onclick=searchAll() class=searchBtn><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg></button> '+btn('M','go(4)','round')+'</span>'+'</div>'+(!local?'Данные временно доступны только до закрытия страницы':'')+[()=>'<div class=hero><b>'+phrases[s.theme][0]+'</b></div>'+overview()+tasks()+habits()+questionLink()+link(8,'Желания','Wishlist','wishlist()')+link(5,'Библиотека','My Collection','openShelf(0)')+link(3,'Итоги','Reflections','go(3)'),cal,progressPage,journal,space,balancePage,shelfPage][page]();if(page===6)drawShelf();N.innerHTML=['Сегодня','Планер','Прогресс','Дневник','Моё'].map((n,i)=>btn(icon(i)+n,'go('+i+')',(page===5?2:page===6?4:page)===i?'active':'')).join('')}
+
+function lock(){D.close();M.innerHTML=brand;N.innerHTML='';pin(2)}
+async function digest(v){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)))).join('-')}
+function pin(mode){let old=!!s.pin;modal(old?'Введи PIN':'Создай PIN','<p>Пробный код из четырёх цифр</p><form><input type=password autocomplete=off inputmode=numeric pattern="[0-9]{4}" required maxlength=4><p id=err></p><button class=primary>Продолжить</button></form>'+(mode===2?'':btn('Пропустить','go(0)')));if(mode===2)D.querySelector('button').remove();D.oncancel=e=>{if(mode===2)e.preventDefault()};D.querySelector('form').onsubmit=async e=>{e.preventDefault();let v=await digest(D.querySelector('input').value);if(old&&v!==s.pin){$('#err').textContent='Попробуй ещё раз';return}if(old&&mode===1){old=false;D.querySelector('input').value='';$('#err').innerHTML='Введи новый PIN или '+btn('отключи PIN','delete s.pin;save()');return}if(!old)s.pin=v;page=0;day=today();D.oncancel=null;save()}}
+</script><script src="wheel.js"></script><script src="planner.js"></script><script src="collection.js"></script><script src="reflection.js"></script><script src="personal.js"></script><script src="device.js"></script><script>if(s.pin)lock();else render()
+</script></html>

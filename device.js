@@ -35,7 +35,7 @@ async function prepareDevice(retry=false){
    if(retry&&navigator.onLine){await reg.unregister();return prepareDevice()}
    return report('Копия неполная. Подключись к сети и повтори проверку')
   }
-  report(!local?'Записи не сохраняются в этом браузере':result.version==='0.15.1'?'✓ Файлы для работы без сети сохранены':'Открой планер заново при подключении к сети для обновления')
+  report(!local?'Записи не сохраняются в этом браузере':result.version==='0.15.2'?'✓ Файлы для работы без сети сохранены':'Открой планер заново при подключении к сети для обновления')
  }catch{report('Не удалось подтвердить готовность. Проверь подключение и повтори попытку')}
 }
 if(typeof navigator!=='undefined'&&typeof window!=='undefined')window.addEventListener('load',()=>prepareDevice())

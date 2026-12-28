@@ -49,11 +49,14 @@ function cloudMenu(){
  if(cloudSession&&Date.now()>=cloudSession.until)cloudSession=null
  modal('Синхронизация',(cloudSession?'<p>✓ Dropbox подключён на этот сеанс</p>':'<p>Для теста сначала подключи Dropbox, затем создай ключ копии</p>')+'<small>Защищённая копия включает записи и фото. PIN остаётся на устройстве. Сохрани ключ отдельно от файла — без него копию нельзя открыть</small>'+
  '<label>Ключ копии<input id=cloudKey type=password autocomplete=off autocapitalize=none spellcheck=false></label>'+
+ '<button type=button id=copyKey class=newPlan>Скопировать ключ</button><small id=copyStatus role=status></small>'+
  btn('Создать новый ключ','showKey()','newPlan')+
  '<button id=sealFile class=newPlan>Скачать защищённую копию</button><label>Открыть копию на этом устройстве<input type=file id=openFile accept=".bin"></label>'+
  (dropboxApp?(cloudSession?'<button id=exchange class=primary>Сверить с Dropbox</button>'+btn('Отключить сеанс','cloudSession=null;cloudMenu()') :btn('Подключить папку Dropbox','cloudLogin()','newPlan')):'<p>Облачная синхронизация пока не подключена</p>')+
  '<p id=cloudResult role=status></p><div id=cloudChoice></div>')
  const msg=$('#cloudResult'),choices=$('#cloudChoice'),input=$('#cloudKey')
+ const status=$('#copyStatus')
+ $('#copyKey').onclick=()=>copyCloudKey(input,status)
  let busy=false
  async function run(action){
   if(busy)return
@@ -61,8 +64,11 @@ function cloudMenu(){
   const cancel=D.oncancel;D.oncancel=e=>e.preventDefault()
   const buttons=D.querySelectorAll('button,input');buttons.forEach(b=>b.disabled=true)
   try{const code=input.value.trim();await cryptoKey(code);await action(code)}
-  catch(e){msg.textContent=e.message==='key'?'Нужен ключ из 43 символов':e.message==='race'?'Записи изменились. Повтори сверку':'Не удалось завершить. Проверь ключ, файл и подключение'}
-  finally{busy=false;D.oncancel=cancel;buttons.forEach(b=>b.disabled=false)}
+  catch(e){
+   const errors={key:'Вставь ключ копии целиком — 43 символа',race:'Записи изменились. Повтори сверку с тем же ключом',expired:'Сеанс истёк. Сохрани ключ, затем заново открой синхронизацию и подключи Dropbox',denied:'Dropbox не дал доступ. Проверь разрешения на чтение и запись',revision:'Dropbox не вернул версию файла. Запись остановлена',decrypt:'Копия не открылась. Проверь исходный ключ. Облачный файл не изменён',read:'Не удалось прочитать копию из Dropbox',write:'Dropbox не подтвердил запись. Повтори сверку с тем же ключом',network:'Нет ответа от Dropbox. Проверь сеть и повтори с тем же ключом'}
+   msg.textContent=errors[e.message]||'Проверка не завершена. Сохрани ключ и проверь резервную копию'
+  }
+  finally{busy=false;D.oncancel=cancel;buttons.forEach(b=>b.disabled=false);msg.scrollIntoView({block:"nearest"})}
  }
  function offer(pack,remote,original){
   msg.textContent='Копия от '+new Date(pack.created).toLocaleString('ru')+' · '+backupSummary(pack.data)
@@ -75,7 +81,7 @@ function cloudMenu(){
   })}
   choices.append(apply)
  }
- input.oninput=()=>{choices.replaceChildren();msg.textContent=''}
+ input.oninput=()=>{status.textContent='';choices.replaceChildren();msg.textContent=''}
  $('#sealFile').onclick=()=>run(async code=>{
   const pack=await packBackup();checkBackup(pack);downloadCloud(await sealPack(pack,code))
   msg.textContent='Проверь загрузки и сохрани ключ отдельно'
@@ -87,8 +93,9 @@ function cloudMenu(){
  })}
  if($('#exchange'))$('#exchange').onclick=()=>run(async code=>{
   const original=localStorage.getItem(key),pack=await packBackup();checkBackup(pack)
+  msg.textContent='Проверяю папку Dropbox…'
   const here=await packId(pack),cloud=await cloudRead()
-  const other=cloud&&await openPack(cloud.bytes,code),there=other&&await packId(other)
+  const other=cloud&&await openPack(cloud.bytes,code).catch(()=>{throw Error("decrypt")}),there=other&&await packId(other)
   if(localStorage.getItem(key)!==original)throw Error('race')
   const decision=syncDecision(localStorage.getItem(cloudBase),here,there)
   if(decision==='missing'){msg.textContent='Прежняя копия не найдена. Проверь аккаунт Dropbox';return}
@@ -105,27 +112,47 @@ function cloudMenu(){
   }
   if(decision!=='same'){
    if(!confirm('Передать зашифрованную копию записей и фото в папку приложения Dropbox?')){msg.textContent='Отменено';return}
+   msg.textContent="Отправляю защищённую копию…"
    await cloudWrite(await sealPack(pack,code),cloud?.rev)
   }
-  localStorage.setItem(cloudBase,here);msg.textContent='Версии совпадают'
+  localStorage.setItem(cloudBase,here);msg.textContent=decision==='same'?'✓ Копия уже есть в Dropbox. Версии совпадают':'✓ Dropbox подтвердил сохранение копии · '+new Date().toLocaleTimeString('ru-RU')
  })
+}
+async function copyCloudKey(input,status){
+ const value=input.value.trim()
+ if(!value){status.textContent='Сначала вставь или создай ключ';return}
+ if(!/^[A-Za-z0-9_-]{43}$/.test(value)){status.textContent='Проверь длину ключа — нужно 43 символа';return}
+ try{
+  await navigator.clipboard.writeText(value)
+  status.textContent='✓ Ключ скопирован. Сохрани его в менеджере паролей'
+ }catch{
+  input.focus();input.select();input.setSelectionRange(0,input.value.length)
+  status.textContent='Ключ выделен. Нажми Ctrl+C или ⌘C, на телефоне выбери «Копировать»'
+ }
 }
 function showKey(){
  const input=$('#cloudKey')
  if(input.value&&!confirm('Создать другой ключ? Старые копии требуют прежний ключ'))return
- input.type='text';input.value=randomCode();input.oninput();input.select()
+ input.type='text';input.value=randomCode();input.oninput();input.focus();input.select()
+ $('#copyStatus').textContent='Скопируй ключ до закрытия окна. Для второго устройства нужен этот же ключ'
 }
 async function cloudRequest(method,arg,body){
  if(!cloudSession||Date.now()>=cloudSession.until){cloudSession=null;throw Error('expired')}
- return fetch('https://content.dropboxapi.com/2/files/'+method,{
+ const response=await fetch('https://content.dropboxapi.com/2/files/'+method,{
   method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
   headers:{Authorization:'Bearer '+cloudSession.token,'Dropbox-API-Arg':JSON.stringify(arg),...(body?{'Content-Type':'application/octet-stream'}:{})},
   body,signal:AbortSignal.timeout(60000)
- })
+ }).catch(()=>{throw Error('network')})
+ if(response.status===401){cloudSession=null;throw Error('expired')}
+ if(response.status===403)throw Error('denied')
+ return response
 }
 async function cloudRead(){
  const r=await cloudRequest('download',{path:cloudPath})
- if(r.status===409&&(await r.json()).error?.path?.['.tag']==='not_found')return null
+ if(r.status===409){
+  const err=await r.json()
+  if(err.error?.path?.['.tag']==='not_found'||err.error_summary?.startsWith('path/not_found/'))return null
+ }
  if(!r.ok)throw Error('read')
  const rev=JSON.parse(r.headers.get('Dropbox-API-Result'))?.rev
  if(!rev)throw Error('revision')

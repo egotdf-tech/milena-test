@@ -35,7 +35,7 @@ async function prepareDevice(retry=false){
    if(retry&&navigator.onLine){await reg.unregister();return prepareDevice()}
    return report('Копия неполная. Подключись к сети и повтори проверку')
   }
-  report(!local?'Записи не сохраняются в этом браузере':result.version==='0.14'?'✓ Файлы для работы без сети сохранены':'Открой планер заново при подключении к сети для обновления')
+  report(!local?'Записи не сохраняются в этом браузере':result.version==='0.14.1'?'✓ Файлы для работы без сети сохранены':'Открой планер заново при подключении к сети для обновления')
  }catch{report('Не удалось подтвердить готовность. Проверь подключение и повтори попытку')}
 }
 if(typeof navigator!=='undefined'&&typeof window!=='undefined')window.addEventListener('load',()=>prepareDevice())
@@ -52,4 +52,19 @@ async function checkHost(button){
  }catch{
   button.textContent='Ответа нет · Проверить снова'
  }finally{clearTimeout(timer);button.disabled=false}
+}
+
+async function probeCloud(){
+ modal('Проверка Dropbox','<p>Проверяю доступ к двум сервисам без входа и передачи записей</p><p id=probeResult role=status></p>')
+ const out=$('#probeResult')
+ const states=await Promise.all(['api','content'].map(async host=>{
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000)
+  try{
+   const url=host==='api'?'https://api.dropboxapi.com/2/files/get_metadata':'https://content.dropboxapi.com/2/files/download'
+   const r=await fetch(url,{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error',signal:ctrl.signal})
+   const body=await r.text()
+   return [400,401].includes(r.status)&&/authorization|access.token|oauth|authentication/i.test(body)
+  }catch{return false}finally{clearTimeout(timer)}
+ }))
+ out.textContent=states.every(Boolean)?'✓ Оба сервиса ответили. Обмен файлами ещё не проверен':'Доступ не подтверждён · Ответили '+states.filter(Boolean).length+' из 2. Причиной может быть ограничение браузера'
 }

@@ -1,8 +1,8 @@
 const prefix='milena-shell-'+self.registration.scope+'@'
-const version='0.14.1'
+const version='0.15'
 const cacheName=prefix+version
 const root=self.registration.scope
-const paths=['./','wheel.css','themes.png','wheel.js','planner.js','collection.js','reflection.js','personal.js','device.js','manifest.webmanifest','m180.png','m192.png','m512.png']
+const paths=['./','wheel.css','themes.png','wheel.js','planner.js','collection.js','reflection.js','personal.js','device.js','sync.js','manifest.webmanifest','m180.png','m192.png','m512.png']
 const urls=paths.map(path=>new URL(path,root).href)
 async function complete(){
  const cache=await caches.open(cacheName)

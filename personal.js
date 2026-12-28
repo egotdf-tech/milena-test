@@ -112,7 +112,7 @@ function checkBackup(pack){
  return x
 }
 function backupSummary(x){return 'Задачи и шаги · '+x.tasks.length+'\nЦели · '+x.balance.goals.length+'   /   Проекты · '+x.projects.length+'\nПривычки · '+x.hab.length+'   /   Колёса · '+x.balance.history.length+'\nДневник · '+(Object.keys(x.notes).filter(k=>x.notes[k].trim()).length+Object.keys(x.reviews).length)+'\nБиблиотека и желания · '+(x.library.length+x.wish.length)+'   /   Фото · '+photosIn(x).length}
-async function unpackBackup(pack){
+async function unpackBackup(pack,expected){
  const data=checkBackup(pack),fresh=[]
  if(s.pin)data.pin=s.pin
  try{
@@ -125,6 +125,7 @@ async function unpackBackup(pack){
   }
   const old=JSON.parse(JSON.stringify(s));delete old.pin
   await photoOp('put','previous-import',old)
+  if(expected!==undefined&&localStorage.getItem(key)!==expected)throw Error('race')
   localStorage.setItem(key,JSON.stringify(data))
  }catch(err){await Promise.allSettled(fresh.map(id=>photoOp('delete',id)));throw err}
 }
